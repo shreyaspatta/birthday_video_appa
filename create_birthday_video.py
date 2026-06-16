@@ -1,12 +1,11 @@
 import os
-from moviepy import VideoFileClip, AudioFileClip, ImageClip, concatenate_videoclips, vfx
+from moviepy import VideoFileClip, AudioFileClip, ImageClip, concatenate_videoclips, vfx, CompositeVideoClip
 from PIL import Image, ImageDraw, ImageFont
 
 def create_text_image(image_path, output_path, text):
     img = Image.open(image_path).convert("RGBA")
     draw = ImageDraw.Draw(img)
     try:
-        # Try to load a large Arial font
         font = ImageFont.truetype("arial.ttf", 120)
     except:
         font = ImageFont.load_default()
@@ -16,46 +15,58 @@ def create_text_image(image_path, output_path, text):
         text_w = bbox[2] - bbox[0]
         text_h = bbox[3] - bbox[1]
     except AttributeError:
-        # Fallback for older Pillow
         text_w, text_h = draw.textsize(text, font=font)
         
     x = (img.width - text_w) // 2
     y = img.height - text_h - 100
     
-    # Draw outline
     outline_color = "black"
     thickness = 4
     for dx in range(-thickness, thickness+1):
         for dy in range(-thickness, thickness+1):
             draw.text((x+dx, y+dy), text, font=font, fill=outline_color)
             
-    # Draw main text
     draw.text((x, y), text, font=font, fill="white")
     img.convert("RGB").save(output_path)
 
+def fit_to_1080p(clip):
+    # Enforce standard 1920x1080 resolution
+    w, h = clip.size
+    if w / h > 1920 / 1080:
+        # Wider than 16:9, fit to width 1920
+        resized_clip = clip.resized(width=1920)
+    else:
+        # Taller than 16:9, fit to height 1080
+        resized_clip = clip.resized(height=1080)
+        
+    return CompositeVideoClip([resized_clip.with_position("center")], size=(1920, 1080)).with_duration(clip.duration).with_audio(clip.audio)
+
 def create_video():
     script_dir = os.path.dirname(os.path.abspath(__file__))
-    os.chdir(script_dir)
+    media_dir = os.path.dirname(script_dir)
+    os.chdir(media_dir)
 
     print("Adding text to images...")
     create_text_image("jacks.jpeg", "jacks_with_text.jpeg", "Happy Birthday!")
     create_text_image("girija.jpeg", "girija_with_text.jpeg", "Happy Birthday!")
 
-    print("Loading clips...")
-    clip1 = VideoFileClip("preethi.mp4")
-    clip2 = VideoFileClip("viji_venkat.mp4")
+    print("Loading and resizing clips to 1080p...")
+    clip1 = fit_to_1080p(VideoFileClip("preethi.mp4"))
+    clip2 = fit_to_1080p(VideoFileClip("viji_venkat.mp4"))
     
     jacks_audio = AudioFileClip("jacks_audo.ogg")
-    clip3 = ImageClip("jacks_with_text.jpeg").with_duration(jacks_audio.duration).with_audio(jacks_audio)
+    clip3_raw = ImageClip("jacks_with_text.jpeg").with_duration(jacks_audio.duration).with_audio(jacks_audio)
+    clip3 = fit_to_1080p(clip3_raw)
     
     girija_audio = AudioFileClip("girija_audio.ogg")
-    clip4 = ImageClip("girija_with_text.jpeg").with_duration(girija_audio.duration).with_audio(girija_audio)
+    clip4_raw = ImageClip("girija_with_text.jpeg").with_duration(girija_audio.duration).with_audio(girija_audio)
+    clip4 = fit_to_1080p(clip4_raw)
     
-    clip5 = VideoFileClip("sahana-shreyas-family.mp4")
+    clip5 = fit_to_1080p(VideoFileClip("sahana-shreyas-family.mp4"))
 
-    # Try applying fade-in transitions if available in moviepy 2.0
+    # Transitions
     try:
-        from moviepy.video.fx import FadeIn, FadeOut
+        from moviepy.video.fx import FadeIn
         clip2 = clip2.with_effects([FadeIn(1.0)])
         clip3 = clip3.with_effects([FadeIn(1.0)])
         clip4 = clip4.with_effects([FadeIn(1.0)])
@@ -67,8 +78,7 @@ def create_video():
     clips = [clip1, clip2, clip3, clip4, clip5]
     
     print("Concatenating clips...")
-    # method="compose" automatically handles different clip sizes
-    final_clip = concatenate_videoclips(clips, method="compose")
+    final_clip = concatenate_videoclips(clips)
 
     print("Writing final video Happy_Birthday_Dad.mp4...")
     final_clip.write_videofile("Happy_Birthday_Dad.mp4", fps=24, codec="libx264", audio_codec="aac", threads=4)
