@@ -15,9 +15,9 @@ To add more videos to the end of the birthday video:
 
 1. Place your new video files (e.g. `my_new_video.mp4`) in the same folder as the script.
 2. Open `create_birthday_video.py` in a text editor.
-3. Scroll down to where the clips are loaded and add your new clip:
+3. Scroll down to where the clips are loaded and add your new clip using the `fit_to_1080p` function to ensure the resolution stays perfectly formatted:
    ```python
-   clip6 = VideoFileClip("my_new_video.mp4")
+   clip6 = fit_to_1080p(VideoFileClip("my_new_video.mp4"))
    clip6 = clip6.with_effects([FadeIn(1.0)]) # Optional: add a fade-in transition
    ```
 4. Update the `clips` list to include your new clip at the end:
